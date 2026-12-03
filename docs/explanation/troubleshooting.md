@@ -30,6 +30,26 @@ the day summaries were written. Set the same `TZ` for both, and rebuild the
 summaries as in [Bring an existing weewx
 database](../how-to/bring-an-existing-weewx-database.md#3-rebuild-the-day-summaries-in-your-time-zone).
 
+## Rain is lower than the Tempest app shows
+
+This is usually not a fault. The station's local broadcasts carry only what
+its rain sensor measured. The Tempest app normally shows the total after
+WeatherFlow's Rain Check, which corrects it against radar on WeatherFlow's
+servers. That correction never reaches your network, so Stormkeep cannot show
+it. It is often large in light, steady rain, which the sensor tends to
+under-read, and small in heavy rain.
+
+To confirm, compare Stormkeep with the app's raw ("local") value for the day,
+not the corrected one. If those agree, everything is working. If Stormkeep is
+lower than the raw value too, look for gaps in the archive (missing
+five-minute records) and check the `rain` line in weewx's `[[sensor_map]]`
+names your station's serial.
+
+A fixed multiplier in weewx's `[StdCalibrate]` is not a substitute. Rain
+Check's correction changes from storm to storm, so a fixed factor makes some
+days better and others worse, and the archive no longer holds what the sensor
+measured.
+
 ## "The weather archive can't be read right now"
 
 The dashboard cannot open `WX_DB`. On a fresh install weewx creates it on its

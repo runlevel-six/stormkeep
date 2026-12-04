@@ -182,3 +182,13 @@ rect.col { stroke: none; }
   .needle, .trail { fill: CanvasText; }
   path.line { stroke: CanvasText; }
 }
+
+/* Choosing a year or a range */
+.choose { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 24px; background: var(--surface); border: 1px solid var(--ring); border-radius: var(--radius); padding: 12px 16px; margin-bottom: 16px; }
+.choose[hidden] { display: none; }
+.choose-range { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.choose-field { display: flex; flex-direction: column; gap: 4px; font-size: 0.8125rem; color: var(--ink-2); }
+.choose select, .choose input, .choose-range button { font: inherit; font-size: 0.875rem; color: var(--ink); background: var(--surface); border: 1px solid var(--ring); border-radius: 8px; padding: 5px 8px; }
+.choose-range button { cursor: pointer; }
+.choose-msg { flex-basis: 100%; margin: 0; font-size: 0.8125rem; color: var(--ink); }
+.choose-msg:empty { display: none; }

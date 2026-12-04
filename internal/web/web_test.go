@@ -354,8 +354,8 @@ func TestHistoryCustom(t *testing.T) {
 		{"2026-09-28", "2026-10-04", 168, 3600},
 		{"2025-01-01", "2025-12-31", 365, 86400},
 		{"2024-01-01", "2024-12-31", 366, 86400},
-		{"2026-01-01", "2026-04-10", 400, 21600}, // 100 days: 400 points of 6 hours
-		{"2026-10-05", "2026-10-20", 15*24 + 24, 3600},   // ends in the future
+		{"2026-01-01", "2026-04-10", 400, 21600},       // 100 days: 400 points of 6 hours
+		{"2026-10-05", "2026-10-20", 15*24 + 24, 3600}, // ends in the future
 	} {
 		m := decode(t, get(t, h, "/api/history?from="+tt.from+"&to="+tt.to, ""))
 		if m["range"] != "custom" || m["width"] != tt.width {

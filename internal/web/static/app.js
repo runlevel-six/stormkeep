@@ -13,8 +13,27 @@
     set(k, v) { try { localStorage.setItem("sk." + k, v); } catch { /* fine */ } },
   };
   let units = store.get("units") || root.dataset.units || "us";
+  const PRESETS = ["day", "week", "month", "year"];
+  const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+  const MAX_DAYS = 366; // the longest custom range the server answers
+
+  // Days from one YYYY-MM-DD date to another, inclusive; NaN if either is not a date.
+  function daysBetween(from, to) {
+    if (!DATE_RE.test(from) || !DATE_RE.test(to)) return NaN;
+    const ms = (s) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
+    return Math.round((ms(to) - ms(from)) / 86400000) + 1;
+  }
+
+  // What the History charts show: a preset name, or "custom" with two dates.
   let range = store.get("range") || "day";
-  if (!["day", "week", "month", "year"].includes(range)) range = "day";
+  let customFrom = "";
+  let customTo = "";
+  if (range === "custom") {
+    customFrom = store.get("from") || "";
+    customTo = store.get("to") || "";
+    const n = daysBetween(customFrom, customTo);
+    if (!(n >= 1 && n <= MAX_DAYS)) range = "day";
+  } else if (!PRESETS.includes(range)) range = "day";
 
   let now = null;        // the last /api/now response
   let hist = null;       // the last /api/history response
@@ -139,7 +158,7 @@
     const charts = $("charts");
     charts.classList.add("is-loading");
     try {
-      hist = await getJSON("/api/history?range=" + range);
+      hist = await getJSON("/api/history?" + (range === "custom" ? "from=" + customFrom + "&to=" + customTo : "range=" + range));
       renderCharts();
     } catch (e) {
       // Keep the previous render; the next refresh tries again.
@@ -234,6 +253,7 @@
 
     const rec = now.records;
     text("records-since", rec.since ? "since " + fDate.format(d(rec.since)) : "");
+    populateChoose();
     recordText("rec-high", fmt("temp", rec.high.v), rec.high.t);
     recordText("rec-low", fmt("temp", rec.low.v), rec.low.t);
     recordText("rec-gust", fmt("speed", rec.gust.v), rec.gust.t);
@@ -420,35 +440,41 @@
     return { ticks, step };
   }
 
+  // Ticks come from what the response covers, not from which button was
+  // pressed: hours for a day or two, weekdays for about a week, dates for up to
+  // about two months, months beyond that.
   function timeTicks(from, to, width) {
     const out = [];
+    const days = (to - from) / 86400;
     const t = new Date(from * 1000);
     t.setMinutes(0, 0, 0);
-    if (range === "day") {
+    const secs = () => t.getTime() / 1000;
+    if (days <= 2) {
       const every = width < 420 ? 6 : 3;
-      while (t.getTime() / 1000 <= to) {
-        if (t.getTime() / 1000 >= from && t.getHours() % every === 0) out.push([t.getTime() / 1000, fHour.format(t)]);
+      while (secs() <= to) {
+        // Midnight carries the weekday when the chart spans two days.
+        if (secs() >= from && t.getHours() % every === 0) out.push([secs(), days > 1.5 && t.getHours() === 0 ? fWeekday.format(t) : fHour.format(t)]);
         t.setHours(t.getHours() + 1);
       }
-    } else if (range === "week") {
+    } else if (days <= 8) {
       t.setHours(0);
-      while (t.getTime() / 1000 <= to) {
-        if (t.getTime() / 1000 >= from) out.push([t.getTime() / 1000, fWeekday.format(t)]);
+      while (secs() <= to) {
+        if (secs() >= from) out.push([secs(), fWeekday.format(t)]);
         t.setDate(t.getDate() + 1);
       }
-    } else if (range === "month") {
+    } else if (days <= 62) {
       t.setHours(0);
       const every = width < 420 ? 10 : 5;
-      while (t.getTime() / 1000 <= to) {
-        if (t.getTime() / 1000 >= from && (t.getDate() - 1) % every === 0 && t.getDate() < 30) out.push([t.getTime() / 1000, fDay.format(t)]);
+      while (secs() <= to) {
+        if (secs() >= from && (t.getDate() - 1) % every === 0 && t.getDate() < 30) out.push([secs(), fDay.format(t)]);
         t.setDate(t.getDate() + 1);
       }
     } else {
       t.setHours(0);
       t.setDate(1);
-      const every = width < 420 ? 3 : width < 700 ? 2 : 1;
-      while (t.getTime() / 1000 <= to) {
-        if (t.getTime() / 1000 >= from && t.getMonth() % every === 0) out.push([t.getTime() / 1000, fMonth.format(t)]);
+      const every = days <= 200 ? 1 : width < 420 ? 3 : width < 700 ? 2 : 1;
+      while (secs() <= to) {
+        if (secs() >= from && t.getMonth() % every === 0) out.push([secs(), fMonth.format(t)]);
         t.setMonth(t.getMonth() + 1);
       }
     }
@@ -707,12 +733,115 @@
     renderCharts();
   }
 
+  // A custom range reads as "2025" for a whole calendar year, else as
+  // "3 Mar – 17 Apr 2025" (the year on both ends when they differ).
+  const fDayMonth = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
+  function rangeLabel(from, to) {
+    const f = new Date(+from.slice(0, 4), +from.slice(5, 7) - 1, +from.slice(8, 10));
+    const t = new Date(+to.slice(0, 4), +to.slice(5, 7) - 1, +to.slice(8, 10));
+    if (from.slice(5) === "01-01" && to.slice(5) === "12-31" && from.slice(0, 4) === to.slice(0, 4)) return from.slice(0, 4);
+    if (f.getFullYear() === t.getFullYear()) return fDayMonth.format(f) + " – " + fDate.format(t);
+    return fDate.format(f) + " – " + fDate.format(t);
+  }
+
+  const todayString = () => {
+    const n = new Date();
+    return n.getFullYear() + "-" + String(n.getMonth() + 1).padStart(2, "0") + "-" + String(n.getDate()).padStart(2, "0");
+  };
+  // Only a range that includes today has anything new to fetch.
+  const showsToday = () => range !== "custom" || customTo >= todayString();
+
+  function refreshHistory() { if (showsToday()) fetchHistory(); }
+
+  function applyRange() {
+    const custom = range === "custom";
+    for (const b of document.querySelectorAll("[data-range]")) b.setAttribute("aria-pressed", String(b.dataset.range === range));
+    const choose = $("choose-button");
+    choose.setAttribute("aria-pressed", String(custom));
+    choose.textContent = custom ? rangeLabel(customFrom, customTo) : "Choose…";
+    $("choose-from").value = custom ? customFrom : "";
+    $("choose-to").value = custom ? customTo : "";
+    $("choose-year").value = shownYear();
+    setChooseMessage("");
+    setHover(null);
+    fetchHistory();
+  }
+
+  // The year being shown, when the custom range is exactly one calendar year.
+  const shownYear = () => (range === "custom" && rangeLabel(customFrom, customTo) === customFrom.slice(0, 4) ? customFrom.slice(0, 4) : "");
+
   function setRange(r) {
     range = r;
     store.set("range", r);
-    for (const b of document.querySelectorAll("[data-range]")) b.setAttribute("aria-pressed", String(b.dataset.range === r));
-    setHover(null);
-    fetchHistory();
+    applyRange();
+  }
+
+  function setCustom(from, to) {
+    range = "custom";
+    customFrom = from;
+    customTo = to;
+    store.set("range", "custom");
+    store.set("from", from);
+    store.set("to", to);
+    applyRange();
+  }
+
+  function setChooseMessage(msg) { $("choose-msg").textContent = msg; }
+
+  function toggleChoose(open) {
+    const panel = $("choose-panel");
+    panel.hidden = !open;
+    $("choose-button").setAttribute("aria-expanded", String(open));
+    if (open) {
+      populateChoose();
+      $("choose-year").focus();
+    }
+  }
+
+  // The years the archive has data for, newest first, and the dates the
+  // pickers allow. Filled in once /api/now says where the archive starts.
+  function populateChoose() {
+    const sel = $("choose-year");
+    const thisYear = new Date().getFullYear();
+    const first = now && now.records && now.records.since ? d(now.records.since) : null;
+    const firstYear = first ? Math.min(first.getFullYear(), thisYear) : thisYear;
+    const options = [new Option("Pick a year", "")];
+    for (let y = thisYear; y >= firstYear; y--) options.push(new Option(String(y), String(y)));
+    if (sel.options.length !== options.length) sel.replaceChildren(...options);
+    sel.value = shownYear();
+    $("choose-to").max = todayString();
+    $("choose-from").max = todayString();
+    if (first) {
+      const min = first.getFullYear() + "-" + String(first.getMonth() + 1).padStart(2, "0") + "-" + String(first.getDate()).padStart(2, "0");
+      $("choose-from").min = min;
+      $("choose-to").min = min;
+    }
+  }
+
+  function wireChoose() {
+    $("choose-button").addEventListener("click", () => toggleChoose($("choose-panel").hidden));
+    $("choose-panel").addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { toggleChoose(false); $("choose-button").focus(); }
+    });
+    $("choose-year").addEventListener("change", (e) => {
+      const y = e.target.value;
+      if (!y) return;
+      setCustom(y + "-01-01", y + "-12-31");
+      toggleChoose(false);
+      $("choose-button").focus();
+    });
+    $("choose-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const from = $("choose-from").value;
+      const to = $("choose-to").value;
+      const n = daysBetween(from, to);
+      if (!from || !to) return setChooseMessage("Pick both a start and an end date.");
+      if (n < 1) return setChooseMessage("The end date is before the start date.");
+      if (n > MAX_DAYS) return setChooseMessage("The range can be at most " + MAX_DAYS + " days.");
+      setCustom(from, to);
+      toggleChoose(false);
+      $("choose-button").focus();
+    });
   }
 
   function start() {
@@ -720,9 +849,11 @@
     buildCharts();
     for (const b of document.querySelectorAll("[data-set-units]")) b.addEventListener("click", () => setUnits(b.dataset.setUnits));
     for (const b of document.querySelectorAll("[data-range]")) b.addEventListener("click", () => setRange(b.dataset.range));
+    wireChoose();
+    populateChoose();
     document.querySelector(".table-view").addEventListener("toggle", (e) => { if (e.target.open) renderTable(); });
     setUnits(units);
-    setRange(range);
+    applyRange();
     fetchNow();
     // Only after the load event: a stream opened before it is a request that
     // never finishes, so the page would never finish loading and the tab's
@@ -747,9 +878,9 @@
     // has quietly died, and for the archive totals that change without a
     // broadcast.
     setInterval(fetchNow, 60 * 1000);
-    setInterval(fetchHistory, 5 * 60 * 1000);
+    setInterval(refreshHistory, 5 * 60 * 1000);
     setInterval(renderUpdated, 1000);
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) { fetchNow(); fetchHistory(); } });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) { fetchNow(); refreshHistory(); } });
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);

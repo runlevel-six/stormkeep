@@ -120,7 +120,26 @@
         <button type="button" data-range="week" aria-pressed="false">7 days</button>
         <button type="button" data-range="month" aria-pressed="false">30 days</button>
         <button type="button" data-range="year" aria-pressed="false">1 year</button>
+        <button type="button" id="choose-button" aria-pressed="false" aria-expanded="false" aria-controls="choose-panel">Choose…</button>
       </div>
+    </div>
+    <div class="choose" id="choose-panel" role="group" aria-label="Choose a year or a range" hidden>
+      <div class="choose-field">
+        <label for="choose-year">Year</label>
+        <select id="choose-year"></select>
+      </div>
+      <form class="choose-range" id="choose-form" novalidate>
+        <div class="choose-field">
+          <label for="choose-from">From</label>
+          <input type="date" id="choose-from">
+        </div>
+        <div class="choose-field">
+          <label for="choose-to">To</label>
+          <input type="date" id="choose-to">
+        </div>
+        <button type="submit">Show</button>
+      </form>
+      <p class="choose-msg" id="choose-msg" role="alert"></p>
     </div>
     <div class="charts" id="charts"></div>
     <details class="table-view">

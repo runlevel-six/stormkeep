@@ -218,3 +218,40 @@ func TestMissingDatabase(t *testing.T) {
 		t.Error("Ping on a missing file should fail")
 	}
 }
+
+func TestSeriesDaysAcrossDST(t *testing.T) {
+	ctx := context.Background()
+	path, db := newDB(t)
+	ny, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Skip("no tz database:", err)
+	}
+	// 2025-03-09 is 23 hours long in New York.
+	from := time.Date(2025, 3, 8, 0, 0, 0, 0, ny)
+	to := time.Date(2025, 3, 12, 0, 0, 0, 0, ny)
+	// One record at 00:30 local on each day, and one at 23:00 on the 9th,
+	// which a fixed 24-hour bucket would file under the 10th.
+	for _, at := range []time.Time{
+		time.Date(2025, 3, 8, 0, 30, 0, 0, ny), time.Date(2025, 3, 9, 0, 30, 0, 0, ny),
+		time.Date(2025, 3, 9, 23, 0, 0, 0, ny), time.Date(2025, 3, 10, 0, 30, 0, 0, ny),
+	} {
+		if _, err := db.Exec(`INSERT INTO archive (dateTime, usUnits, interval, outTemp) VALUES (?, 17, 5, 10)`, at.Unix()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b, err := open(t, path, 0).SeriesDays(ctx, from, to)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(b) != 4 {
+		t.Fatalf("got %d buckets, want 4", len(b))
+	}
+	for i, bk := range b {
+		if want := time.Date(2025, 3, 8+i, 0, 0, 0, 0, ny); !bk.Time.Equal(want) {
+			t.Errorf("bucket %d starts %v, want %v", i, bk.Time, want)
+		}
+	}
+	if !near(b[0].Temp, 10) || !near(b[1].Temp, 10) || !near(b[2].Temp, 10) || !math.IsNaN(b[3].Temp) {
+		t.Errorf("records filed under the wrong day: %v %v %v %v", b[0].Temp, b[1].Temp, b[2].Temp, b[3].Temp)
+	}
+}

@@ -9,6 +9,10 @@ on:
     # workflow at all, and the publish job could never run for a release.
     tags: ['v[0-9]*']
   pull_request:
+    # labeled: familiar's builder opens PRs as a GitHub App, which GitHub
+    # counts as an insider, so its CI never waits for approval. Its PRs run
+    # only when the owner adds the ci-approved label (the guard on each job).
+    types: [opened, synchronize, reopened, labeled]
   # So an existing tag can be published without moving it: dispatch from the
   # tag.
   workflow_dispatch:
@@ -17,12 +21,21 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # A label event gets its own group, so labelling a PR doesn't cancel the
+  # CI run already going on it.
+  group: ci-${{ github.ref }}${{ github.event.action == 'labeled' && format('-label-{0}', github.event.label.name) || '' }}
   cancel-in-progress: true
 
 jobs:
   build:
     name: Build & Test
+    # familiar's builder PRs (a bot) run only on the owner's ci-approved
+    # label; everyone else's run as before (but not again for each label).
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.user.type != 'Bot' && github.event.action != 'labeled') ||
+      (github.event.action == 'labeled' && github.event.label.name == 'ci-approved' &&
+       github.event.sender.login == 'runlevel-six')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -58,6 +71,13 @@ jobs:
 
   lint:
     name: Lint
+    # familiar's builder PRs (a bot) run only on the owner's ci-approved
+    # label; everyone else's run as before (but not again for each label).
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.user.type != 'Bot' && github.event.action != 'labeled') ||
+      (github.event.action == 'labeled' && github.event.label.name == 'ci-approved' &&
+       github.event.sender.login == 'runlevel-six')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -81,6 +101,13 @@ jobs:
 
   image:
     name: Image (${{ matrix.name }})
+    # familiar's builder PRs (a bot) run only on the owner's ci-approved
+    # label; everyone else's run as before (but not again for each label).
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.user.type != 'Bot' && github.event.action != 'labeled') ||
+      (github.event.action == 'labeled' && github.event.label.name == 'ci-approved' &&
+       github.event.sender.login == 'runlevel-six')
     runs-on: ubuntu-latest
     strategy:
       matrix:

@@ -3,6 +3,7 @@ package archive
 import (
 	"context"
 	"math"
+	"sort"
 	"time"
 
 	"github.com/runlevel-six/stormkeep/internal/wx"
@@ -29,27 +30,52 @@ type Bucket struct {
 // width, oldest first. A bucket with no records is still returned, all NaN, so
 // a chart shows the gap rather than drawing a line across it.
 func (a *Archive) Series(ctx context.Context, from, to time.Time, width time.Duration) ([]Bucket, error) {
+	var edges []time.Time
+	for t := from; t.Before(to); t = t.Add(width) {
+		edges = append(edges, t)
+	}
+	return a.series(ctx, from, to, edges)
+}
+
+// SeriesDays is Series with one bucket per calendar day: each runs from one
+// local midnight to the next, in from's time zone, so a day is a bucket even
+// when a daylight saving change makes it 23 or 25 hours long. from should be a
+// local midnight.
+func (a *Archive) SeriesDays(ctx context.Context, from, to time.Time) ([]Bucket, error) {
+	var edges []time.Time
+	for i := 0; ; i++ {
+		t := from.AddDate(0, 0, i)
+		if !t.Before(to) {
+			break
+		}
+		edges = append(edges, t)
+	}
+	return a.series(ctx, from, to, edges)
+}
+
+// series fills the buckets that start at edges, each ending where the next
+// starts, the last at to.
+func (a *Archive) series(ctx context.Context, from, to time.Time, edges []time.Time) ([]Bucket, error) {
 	recs, err := a.Records(ctx, from, to)
 	if err != nil {
 		return nil, err
 	}
-	n := int(to.Sub(from) / width)
-	if to.Sub(from)%width != 0 {
-		n++
-	}
+	n := len(edges)
 	accs := make([]acc, n)
 	for _, r := range recs {
 		// A record is stamped at the end of its interval: file it under the
 		// bucket the interval mostly fell in.
-		i := int(r.Time.Add(-time.Second).Sub(from) / width)
-		if i < 0 || i >= n {
+		t := r.Time.Add(-time.Second)
+		// The last bucket that starts at or before t.
+		i := sort.Search(n, func(i int) bool { return edges[i].After(t) }) - 1
+		if i < 0 || !t.Before(to) {
 			continue
 		}
 		accs[i].add(r, a.altitude)
 	}
 	out := make([]Bucket, n)
 	for i := range accs {
-		out[i] = accs[i].bucket(from.Add(time.Duration(i) * width))
+		out[i] = accs[i].bucket(edges[i])
 	}
 	return out, nil
 }

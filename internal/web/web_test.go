@@ -334,3 +334,150 @@ func TestStream(t *testing.T) {
 	for sc.Scan() {
 	}
 }
+
+// customHandler serves a database with two days of records ending at now.
+func customHandler(t *testing.T, now time.Time) http.Handler {
+	t.Helper()
+	h, _ := newHandler(t, weewxDB(t, now), Config{Now: func() time.Time { return now }})
+	return h
+}
+
+func TestHistoryCustom(t *testing.T) {
+	now := time.Date(2026, 10, 5, 16, 43, 0, 0, time.UTC)
+	h := customHandler(t, now)
+	for _, tt := range []struct {
+		from, to string
+		points   int
+		width    float64
+	}{
+		{"2026-10-04", "2026-10-04", 144, 600},
+		{"2026-09-28", "2026-10-04", 168, 3600},
+		{"2025-01-01", "2025-12-31", 365, 86400},
+		{"2024-01-01", "2024-12-31", 366, 86400},
+		{"2026-01-01", "2026-04-10", 400, 21600}, // 100 days: 400 points of 6 hours
+		{"2026-10-05", "2026-10-20", 15*24 + 24, 3600},   // ends in the future
+	} {
+		m := decode(t, get(t, h, "/api/history?from="+tt.from+"&to="+tt.to, ""))
+		if m["range"] != "custom" || m["width"] != tt.width {
+			t.Errorf("%s..%s: range %v width %v, want custom %v", tt.from, tt.to, m["range"], m["width"], tt.width)
+		}
+		if got := len(m["t"].([]any)); got != tt.points {
+			t.Errorf("%s..%s: %d points, want %d", tt.from, tt.to, got, tt.points)
+		}
+	}
+	m := decode(t, get(t, h, "/api/history?from=2025-01-01&to=2025-12-31", ""))
+	ts := m["t"].([]any)
+	first := time.Unix(int64(ts[0].(float64)), 0).UTC().Format(time.DateOnly)
+	last := time.Unix(int64(ts[len(ts)-1].(float64)), 0).UTC().Format(time.DateOnly)
+	if first != "2025-01-01" || last != "2025-12-31" {
+		t.Errorf("first and last points start %s and %s", first, last)
+	}
+	// Points after now, and before the archive, are null.
+	m = decode(t, get(t, h, "/api/history?from=2026-10-05&to=2026-10-06", ""))
+	temps := m["temp"].([]any)
+	if temps[len(temps)-1] != nil || temps[0] != 20.0 {
+		t.Errorf("first %v, last %v; want 20 then null", temps[0], temps[len(temps)-1])
+	}
+}
+
+func TestHistoryCustomDST(t *testing.T) {
+	ny, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Skip("no tz database:", err)
+	}
+	now := time.Date(2026, 10, 5, 16, 43, 0, 0, ny)
+	h := customHandler(t, now)
+	for _, rng := range []string{"from=2026-01-01&to=2026-12-31", "range=year"} {
+		m := decode(t, get(t, h, "/api/history?"+rng, ""))
+		for i, v := range m["t"].([]any) {
+			at := time.Unix(int64(v.(float64)), 0).In(ny)
+			if at.Hour() != 0 || at.Minute() != 0 {
+				t.Fatalf("%s: point %d starts %v, not at local midnight", rng, i, at)
+			}
+		}
+	}
+}
+
+func TestHistoryCustomBadRequests(t *testing.T) {
+	h := customHandler(t, time.Date(2026, 10, 5, 16, 43, 0, 0, time.UTC))
+	for _, tt := range []struct{ query, msg string }{
+		{"range=day&from=2026-01-01&to=2026-01-02", "together"},
+		{"from=2026-01-01", "together"},
+		{"to=2026-01-01", "together"},
+		{"from=01/02/2026&to=2026-01-02", "from must be"},
+		{"from=2026-01-01&to=tomorrow", "to must be"},
+		{"from=2026-02-30&to=2026-03-01", "from must be"},
+		{"from=2026-01-05&to=2026-01-04", "before"},
+		{"from=2025-01-01&to=2026-01-02", "at most 366"},
+	} {
+		w := get(t, h, "/api/history?"+tt.query, "")
+		if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), tt.msg) {
+			t.Errorf("%s: %d %.80q, want 400 mentioning %q", tt.query, w.Code, w.Body.String(), tt.msg)
+		}
+	}
+	// 366 days is allowed.
+	if w := get(t, h, "/api/history?from=2024-01-01&to=2024-12-31", ""); w.Code != http.StatusOK {
+		t.Errorf("366 days: %d", w.Code)
+	}
+}
+
+func TestHistoryCustomCache(t *testing.T) {
+	base := time.Date(2026, 10, 5, 16, 43, 0, 0, time.UTC)
+	now := base
+	h, _, arc := newHandlerArchive(t, weewxDB(t, base), Config{Now: func() time.Time { return now }})
+	first := func(path string) any {
+		return decode(t, get(t, h, path, ""))["temp"].([]any)[0]
+	}
+	// Change what the archive would answer by closing it: a cached response
+	// still comes back, a rebuilt one is a 503.
+	past, today := "/api/history?from=2026-10-03&to=2026-10-03", "/api/history?from=2026-10-05&to=2026-10-05"
+	first(past)
+	first(today)
+	arc.Close()
+	now = base.Add(59 * time.Minute)
+	if w := get(t, h, past, ""); w.Code != http.StatusOK {
+		t.Errorf("past range inside an hour: %d, want it cached", w.Code)
+	}
+	if w := get(t, h, today, ""); w.Code != http.StatusServiceUnavailable {
+		t.Errorf("range with today after a minute: %d, want a refresh", w.Code)
+	}
+	now = base.Add(61 * time.Minute)
+	if w := get(t, h, past, ""); w.Code != http.StatusServiceUnavailable {
+		t.Errorf("past range after an hour: %d, want a refresh", w.Code)
+	}
+}
+
+func TestHistoryCustomCacheBound(t *testing.T) {
+	now := time.Date(2026, 10, 5, 16, 43, 0, 0, time.UTC)
+	arc, err := archive.Open(weewxDB(t, now), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { arc.Close() })
+	s, h := newServer(Config{Archive: arc, Station: live.New(""), Now: func() time.Time { return now }})
+	get(t, h, "/api/history?range=day", "")
+	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	for i := 0; i < 100; i++ {
+		d := start.AddDate(0, 0, i).Format(time.DateOnly)
+		if w := get(t, h, "/api/history?from="+d+"&to="+d, ""); w.Code != http.StatusOK {
+			t.Fatalf("%s: %d", d, w.Code)
+		}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	custom := 0
+	for k := range s.cache {
+		if strings.HasPrefix(k, customPrefix) {
+			custom++
+		}
+	}
+	if custom != customCacheMax {
+		t.Errorf("%d custom ranges cached, want %d", custom, customCacheMax)
+	}
+	if _, ok := s.cache["history:day"]; !ok {
+		t.Error("a preset was dropped with the custom ranges")
+	}
+	if _, ok := s.cache[customPrefix+"2026-01-01:2026-01-01:UTC"]; ok {
+		t.Error("the oldest custom range is still cached")
+	}
+}

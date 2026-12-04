@@ -21,7 +21,7 @@ permissions:
   contents: read
 
 concurrency:
-  # A label event gets its own group, so labelling a PR doesn't cancel the
+  # A label event gets its own group, so labeling a PR doesn't cancel the
   # CI run already going on it.
   group: ci-${{ github.ref }}${{ github.event.action == 'labeled' && format('-label-{0}', github.event.label.name) || '' }}
   cancel-in-progress: true

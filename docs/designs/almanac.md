@@ -242,7 +242,7 @@ All angles in and out are float64 degrees.
   λ0 = `solar.ApparentLongitude(T)`; R = `solar.Radius(T) * base.AU`;
   `moonillum.PhaseAngleEcl(λ, β, Δ, λ0, R).Deg()`.
 - `elongation(jde) float64`: Position's λ − `solar.ApparentLongitude(T)`, in
-  degrees, normalised to [0, 360). Using the same inputs as `phaseAngle` keeps
+  degrees, normalized to [0, 360). Using the same inputs as `phaseAngle` keeps
   the two consistent; leaving out nutation shifts it by under 0.006°, which no
   sector boundary or display can show.
 - `refract(h float64) float64`: `refraction.Saemundsson(unit.AngleFromDeg(h)).Deg()`
@@ -287,7 +287,7 @@ time.
 ### Moon phase and illumination
 
 - **Illumination:** `base.Illuminated(unit.AngleFromDeg(phaseAngle(jd(t))))`.
-- **Phase key** from `elongation(jd(t))`. There are eight 45° sectors, centerd
+- **Phase key** from `elongation(jd(t))`. There are eight 45° sectors, centered
   on the principal phases:
   - `new`: E < 22.5 or E ≥ 337.5
   - `waxing-crescent`: [22.5, 67.5)

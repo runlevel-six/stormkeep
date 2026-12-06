@@ -104,7 +104,7 @@ degrees, longitude is **east positive**, and times are `time.Time`. No meeus or
   it is height above sea level, but horizon dip depends on height above the
   surrounding land, so applying it would make times wrong.
 - **Sun altitudes for events** are the geometric (unrefracted) altitude of the
-  sun's centre. Refraction and semidiameter for rise and set are already in the
+  sun's center. Refraction and semidiameter for rise and set are already in the
   sunrise threshold.
 
 | Event | Sun altitude |
@@ -242,7 +242,7 @@ All angles in and out are float64 degrees.
   λ0 = `solar.ApparentLongitude(T)`; R = `solar.Radius(T) * base.AU`;
   `moonillum.PhaseAngleEcl(λ, β, Δ, λ0, R).Deg()`.
 - `elongation(jde) float64`: Position's λ − `solar.ApparentLongitude(T)`, in
-  degrees, normalised to [0, 360). Using the same inputs as `phaseAngle` keeps
+  degrees, normalized to [0, 360). Using the same inputs as `phaseAngle` keeps
   the two consistent; leaving out nutation shifts it by under 0.006°, which no
   sector boundary or display can show.
 - `refract(h float64) float64`: `refraction.Saemundsson(unit.AngleFromDeg(h)).Deg()`
@@ -287,7 +287,7 @@ time.
 ### Moon phase and illumination
 
 - **Illumination:** `base.Illuminated(unit.AngleFromDeg(phaseAngle(jd(t))))`.
-- **Phase key** from `elongation(jd(t))`. There are eight 45° sectors, centred
+- **Phase key** from `elongation(jd(t))`. There are eight 45° sectors, centered
   on the principal phases:
   - `new`: E < 22.5 or E ≥ 337.5
   - `waxing-crescent`: [22.5, 67.5)
@@ -398,7 +398,7 @@ Add `<article class="tile tile-almanac" id="almanac-tile" hidden>` as the
 
 **The arc** is an inline `<svg>` with `role="img"` and an `aria-label` that
 the script keeps current, for example "Sun 4 h 12 min after sunrise, 32.4°
-above the horizon". It has a semicircular track, a solar-noon tick labelled
+above the horizon". It has a semicircular track, a solar-noon tick labeled
 "Solar noon", "Sunrise" and "Sunset" labels at the two ends, and a sun marker.
 Follow the compass's conventions: a `viewBox`, classes styled in `app.css`,
 and no inline styles (the CSP sets `style-src 'self'`).

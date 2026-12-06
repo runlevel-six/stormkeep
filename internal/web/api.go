@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/runlevel-six/stormkeep/internal/archive"
@@ -337,8 +339,23 @@ type historyResponse struct {
 	Strikes  []num  `json:"strikes"`
 }
 
+const (
+	customMaxDays   = 366
+	customMaxPoints = 400
+	customCacheMax  = 32 // custom ranges held at once
+	customPrefix    = "history:custom:"
+)
+
+// customWidths are the point widths a custom range can have, narrowest first.
+var customWidths = []time.Duration{10 * time.Minute, time.Hour, 6 * time.Hour, 24 * time.Hour}
+
 func (s *server) handleHistory(w http.ResponseWriter, r *http.Request) {
-	name := r.URL.Query().Get("range")
+	q := r.URL.Query()
+	if q.Has("from") || q.Has("to") {
+		s.handleCustomHistory(w, r)
+		return
+	}
+	name := q.Get("range")
 	if name == "" {
 		name = "day"
 	}
@@ -349,35 +366,122 @@ func (s *server) handleHistory(w http.ResponseWriter, r *http.Request) {
 	}
 	s.serveCached(w, "history:"+name, time.Minute, func() (any, error) {
 		now := s.now()
-		var to time.Time
+		var to, from time.Time
+		var buckets []archive.Bucket
+		var err error
 		if rg.width >= 24*time.Hour {
-			// Whole local days, so each point is one calendar day.
+			// Whole local days, so each point is one calendar day even across
+			// a daylight saving change.
 			to = time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, now.Location())
+			from = to.AddDate(0, 0, -int(rg.span/(24*time.Hour)))
+			buckets, err = s.cfg.Archive.SeriesDays(r.Context(), from, to)
 		} else {
 			to = now.Truncate(rg.width).Add(rg.width)
+			from = to.Add(-rg.span)
+			buckets, err = s.cfg.Archive.Series(r.Context(), from, to, rg.width)
 		}
-		from := to.Add(-rg.span)
-		buckets, err := s.cfg.Archive.Series(r.Context(), from, to, rg.width)
 		if err != nil {
 			return nil, err
 		}
-		h := historyResponse{Range: name, From: ts(from), To: ts(to), Width: int64(rg.width / time.Second)}
-		for _, b := range buckets {
-			h.Time = append(h.Time, ts(b.Time))
-			h.Temp = append(h.Temp, num(b.Temp))
-			h.Dew = append(h.Dew, num(b.Dew))
-			h.Humidity = append(h.Humidity, num(b.Humidity))
-			h.Pressure = append(h.Pressure, num(b.Pressure))
-			h.Wind = append(h.Wind, num(b.Wind))
-			h.Gust = append(h.Gust, num(b.Gust))
-			h.WindDir = append(h.WindDir, num(b.WindDir))
-			h.Rain = append(h.Rain, num(b.Rain))
-			h.UV = append(h.UV, num(b.UV))
-			h.Solar = append(h.Solar, num(b.Solar))
-			h.Strikes = append(h.Strikes, num(b.Strikes))
-		}
-		return h, nil
+		return newHistory(name, from, to, rg.width, buckets), nil
 	})
+}
+
+// handleCustomHistory answers ?from=&to=: two inclusive local dates.
+func (s *server) handleCustomHistory(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	bad := func(msg string) { http.Error(w, msg, http.StatusBadRequest) }
+	switch {
+	case q.Has("range"):
+		bad("range and from/to can't be used together")
+		return
+	case !q.Has("from") || !q.Has("to"):
+		bad("from and to must be given together")
+		return
+	}
+	fromD, err := time.Parse(time.DateOnly, q.Get("from"))
+	if err != nil {
+		bad("from must be a date as YYYY-MM-DD")
+		return
+	}
+	toD, err := time.Parse(time.DateOnly, q.Get("to"))
+	if err != nil {
+		bad("to must be a date as YYYY-MM-DD")
+		return
+	}
+	if toD.Before(fromD) {
+		bad("to must not be before from")
+		return
+	}
+	days := int(toD.Sub(fromD)/(24*time.Hour)) + 1
+	if days > customMaxDays {
+		bad(fmt.Sprintf("the range can be at most %d days", customMaxDays))
+		return
+	}
+	// The smallest width that gives few enough points.
+	width := customWidths[len(customWidths)-1]
+	for _, wd := range customWidths {
+		if time.Duration(days)*24*time.Hour/wd <= customMaxPoints {
+			width = wd
+			break
+		}
+	}
+	now := s.now()
+	loc := now.Location()
+	from := time.Date(fromD.Year(), fromD.Month(), fromD.Day(), 0, 0, 0, 0, loc)
+	to := time.Date(toD.Year(), toD.Month(), toD.Day()+1, 0, 0, 0, 0, loc)
+	// A range that ends before today never changes.
+	ttl := time.Minute
+	if today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc); !to.After(today) {
+		ttl = time.Hour
+	}
+	key := customPrefix + q.Get("from") + ":" + q.Get("to") + ":" + loc.String()
+	s.serveCached(w, key, ttl, func() (any, error) {
+		var buckets []archive.Bucket
+		var err error
+		if width >= 24*time.Hour {
+			buckets, err = s.cfg.Archive.SeriesDays(r.Context(), from, to)
+		} else {
+			buckets, err = s.cfg.Archive.Series(r.Context(), from, to, width)
+		}
+		if err != nil {
+			return nil, err
+		}
+		return newHistory("custom", from, to, width, buckets), nil
+	})
+}
+
+func newHistory(name string, from, to time.Time, width time.Duration, buckets []archive.Bucket) historyResponse {
+	h := historyResponse{Range: name, From: ts(from), To: ts(to), Width: int64(width / time.Second)}
+	for _, b := range buckets {
+		h.Time = append(h.Time, ts(b.Time))
+		h.Temp = append(h.Temp, num(b.Temp))
+		h.Dew = append(h.Dew, num(b.Dew))
+		h.Humidity = append(h.Humidity, num(b.Humidity))
+		h.Pressure = append(h.Pressure, num(b.Pressure))
+		h.Wind = append(h.Wind, num(b.Wind))
+		h.Gust = append(h.Gust, num(b.Gust))
+		h.WindDir = append(h.WindDir, num(b.WindDir))
+		h.Rain = append(h.Rain, num(b.Rain))
+		h.UV = append(h.UV, num(b.UV))
+		h.Solar = append(h.Solar, num(b.Solar))
+		h.Strikes = append(h.Strikes, num(b.Strikes))
+	}
+	return h
+}
+
+// trimCustom notes a newly cached custom range and drops the oldest ones past
+// the limit, so requests for many different ranges can't grow memory without
+// bound. The caller holds s.mu.
+func (s *server) trimCustom(key string) {
+	if !strings.HasPrefix(key, customPrefix) || slices.Contains(s.customKeys, key) {
+		return
+	}
+	s.customKeys = append(s.customKeys, key)
+	for len(s.customKeys) > customCacheMax {
+		delete(s.cache, s.customKeys[0])
+		s.customKeys = s.customKeys[1:]
+	}
 }
 
 // serveCached answers from a short-lived cache, so a room full of open tabs
@@ -402,6 +506,7 @@ func (s *server) serveCached(w http.ResponseWriter, key string, ttl time.Duratio
 		c = cached{at: s.now(), body: body}
 		s.mu.Lock()
 		s.cache[key] = c
+		s.trimCustom(key)
 		s.mu.Unlock()
 	}
 	w.Header().Set("Content-Type", "application/json")

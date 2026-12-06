@@ -2,7 +2,11 @@ module github.com/runlevel-six/stormkeep
 
 go 1.26.5
 
-require modernc.org/sqlite v1.60.1
+require (
+	github.com/soniakeys/meeus/v3 v3.0.1
+	github.com/soniakeys/unit v1.0.0
+	modernc.org/sqlite v1.60.1
+)
 
 require (
 	github.com/dustin/go-humanize v1.0.1 // indirect

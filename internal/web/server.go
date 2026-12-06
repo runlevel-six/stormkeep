@@ -61,6 +61,8 @@ type server struct {
 
 	mu    sync.Mutex
 	cache map[string]cached
+	// customKeys are the cached custom history ranges, oldest first.
+	customKeys []string
 
 	lastRefused atomic.Int64
 }
@@ -72,6 +74,12 @@ type cached struct {
 
 // Handler returns the dashboard's HTTP handler.
 func Handler(cfg Config) http.Handler {
+	_, h := newServer(cfg)
+	return h
+}
+
+// newServer is Handler, and the server too for tests that look inside.
+func newServer(cfg Config) (*server, http.Handler) {
 	if cfg.Log == nil {
 		cfg.Log = slog.Default()
 	}
@@ -99,7 +107,7 @@ func Handler(cfg Config) http.Handler {
 	mux.HandleFunc("GET /api/now", s.handleNow)
 	mux.HandleFunc("GET /api/history", s.handleHistory)
 	mux.HandleFunc("GET /api/stream", s.handleStream)
-	return s.allow(s.headers(mux))
+	return s, s.allow(s.headers(mux))
 }
 
 func (s *server) handleIndex(w http.ResponseWriter, _ *http.Request) {

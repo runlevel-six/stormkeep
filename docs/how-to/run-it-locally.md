@@ -44,6 +44,23 @@ sqlite3 /var/lib/weewx/weewx.sdb ".backup '/tmp/weewx.sdb'"
 Set `TZ` to the time zone the database's weewx runs in, or "today" will be the
 wrong day: see [Configuration](../reference/configuration.md#tz).
 
+## Trying the History controls
+
+With a database in place (see above), open the page and, under History, press
+**Choose…**. Pick a year from the list and the charts show it at once; or set
+**From** and **To** and press **Show**. Check that:
+
+- the button's label becomes the range ("2025", "3 Mar – 17 Apr 2025") and it
+  is the pressed button, and a preset button takes the page back;
+- a range over 366 days, or one that ends before it starts, shows a message
+  and isn't requested;
+- a reload shows the same range;
+- the axis labels suit the length: hours for a day or two, weekdays for a week,
+  dates up to about two months, months beyond;
+- the panel works from the keyboard alone, and Escape closes it.
+
+The page's own logic has no automated tests, so this is how it is checked.
+
 ## Before sending a change
 
 ```sh

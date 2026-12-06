@@ -13,6 +13,8 @@ containers read the ConfigMap `stormkeep-env`; weewx ignores the
 | `WX_UDP` | `:50222` | Where to listen for the station's broadcasts. Empty turns listening off. |
 | `WX_STATION_SERIAL` | (any) | Accept messages from this sensor only, such as `ST-00000000`. Matters only if a second station broadcasts on the same network. |
 | `WX_ALTITUDE` | `0` | The station's altitude in meters, for sea-level pressure. Use the same value as `weewx.conf`. At `0` the station pressure is shown unchanged. |
+| `WX_LATITUDE` | (off) | The station's latitude in decimal degrees, north positive, from -90 to 90. Use the same value as `[Station]` `latitude` in `weewx.conf`. Set together with `WX_LONGITUDE`: one without the other is an error. While both are empty the almanac is hidden. `0` is a valid value. `WX_ALTITUDE` does not affect the almanac. |
+| `WX_LONGITUDE` | (off) | The station's longitude in decimal degrees, **east** positive, from -180 to 180. Use the same value as `[Station]` `longitude` in `weewx.conf`, where it is also east positive. See `WX_LATITUDE`. |
 | `WX_NAME` | `Weather` | The page title. |
 | `WX_UNITS` | `us` | Units a first-time viewer sees: `us` (°F, mph, inHg, in) or `metric` (°C, km/h, hPa, mm). Each viewer can switch; the choice is kept in their browser. |
 | `WX_ALLOW_FROM` | (everyone) | Comma-separated networks, such as `10.244.0.0/16`, allowed to load anything but `/healthz`. Everyone else gets 403. See [Design](../explanation/design.md#what-guards-the-port). |

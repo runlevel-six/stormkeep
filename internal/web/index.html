@@ -110,6 +110,29 @@
       <p class="tile-sub" id="strike-last">–</p>
       <p class="tile-foot">Strikes heard in the last three hours</p>
     </article>
+
+    <article class="tile tile-almanac" id="almanac-tile" hidden>
+      <h3>Almanac</h3>
+      <svg class="arc" id="arc" viewBox="-66 -68 132 90" role="img" aria-label="Sun position">
+        <path d="M-50 0 A50 50 0 0 1 50 0" class="arc-track"/>
+        <line x1="-56" y1="0" x2="56" y2="0" class="arc-horizon"/>
+        <g id="arc-noon" class="is-off">
+          <line id="arc-noon-tick" class="arc-tick"/>
+          <text id="arc-noon-label" class="arc-label arc-label-mid">Solar noon</text>
+        </g>
+        <text x="-58" y="14" class="arc-label arc-label-start">Sunrise</text>
+        <text x="58" y="14" class="arc-label arc-label-end">Sunset</text>
+        <circle id="arc-sun" r="5" class="arc-sun is-off"/>
+      </svg>
+      <dl class="pairs">
+        <div><dt>Sunrise</dt><dd id="alm-rise">–</dd></div>
+        <div><dt>Sunset</dt><dd id="alm-set">–</dd></div>
+        <div><dt>Day length</dt><dd id="alm-daylen">–</dd></div>
+        <div><dt>Daylight change</dt><dd id="alm-change">–</dd></div>
+        <div><dt>Moon</dt><dd id="alm-moon">–</dd></div>
+        <div><dt>Sun elevation</dt><dd id="alm-elev">–</dd></div>
+      </dl>
+    </article>
   </section>
 
   <section class="history" aria-labelledby="history-label">
@@ -146,6 +169,52 @@
       <summary>Show the data as a table</summary>
       <div class="table-wrap" id="table-wrap"></div>
     </details>
+  </section>
+
+  <section class="almanac" id="almanac" aria-labelledby="almanac-label" hidden>
+    <h2 id="almanac-label">Almanac</h2>
+    <div class="almanac-groups">
+      <div class="almanac-group">
+        <h3>Sun</h3>
+        <dl class="facts">
+          <div><dt>Sunrise</dt><dd id="a-rise">–</dd></div>
+          <div><dt>Solar noon</dt><dd id="a-noon">–</dd></div>
+          <div><dt>Sunset</dt><dd id="a-set">–</dd></div>
+          <div><dt>Day length</dt><dd id="a-daylen">–</dd></div>
+          <div><dt>Change from yesterday</dt><dd id="a-change">–</dd></div>
+        </dl>
+      </div>
+      <div class="almanac-group">
+        <h3>Twilight</h3>
+        <table class="almanac-table">
+          <caption class="visually-hidden">Dawn and dusk for each kind of twilight</caption>
+          <thead><tr><td></td><th scope="col">Dawn</th><th scope="col">Dusk</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Civil</th><td id="a-civil-dawn">–</td><td id="a-civil-dusk">–</td></tr>
+            <tr><th scope="row">Nautical</th><td id="a-nautical-dawn">–</td><td id="a-nautical-dusk">–</td></tr>
+            <tr><th scope="row">Astronomical</th><td id="a-astronomical-dawn">–</td><td id="a-astronomical-dusk">–</td></tr>
+          </tbody>
+        </table>
+        <dl class="facts">
+          <div><dt>Golden hour, morning</dt><dd id="a-golden-am">–</dd></div>
+          <div><dt>Golden hour, evening</dt><dd id="a-golden-pm">–</dd></div>
+          <div><dt>Blue hour, morning</dt><dd id="a-blue-am">–</dd></div>
+          <div><dt>Blue hour, evening</dt><dd id="a-blue-pm">–</dd></div>
+        </dl>
+      </div>
+      <div class="almanac-group">
+        <h3>Moon</h3>
+        <dl class="facts">
+          <div><dt>Phase</dt><dd id="a-phase">–</dd></div>
+          <div><dt>Illumination</dt><dd id="a-illum">–</dd></div>
+          <div><dt>Moonrise</dt><dd id="a-moonrise">–</dd></div>
+          <div><dt>Moonset</dt><dd id="a-moonset">–</dd></div>
+        </dl>
+        <h4>Next phases</h4>
+        <ol class="next-phases" id="a-next"></ol>
+      </div>
+    </div>
+    <p class="tile-foot">For a level horizon at sea level, as NOAA and USNO publish them. Golden hour: the sun between 6° above and 4° below the horizon. Blue hour: between 4° and 6° below.</p>
   </section>
 
   <section class="records" aria-labelledby="records-label">

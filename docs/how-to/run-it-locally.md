@@ -61,6 +61,25 @@ With a database in place (see above), open the page and, under History, press
 
 The page's own logic has no automated tests, so this is how it is checked.
 
+## Trying the Almanac
+
+Run with `WX_LATITUDE` and `WX_LONGITUDE` set, Denver's for example:
+
+```sh
+WX_LATITUDE=39.74 WX_LONGITUDE=-104.99 make run
+```
+
+Check that:
+
+- the Almanac tile (the last one) and the Almanac section (below History)
+  appear, and the sun marker moves within a couple of minutes;
+- every value has text, including "Not today" where an event didn't happen,
+  such as a moonrise on one day a month;
+- the twilight table reads correctly with a screen reader: each row is
+  announced with its name, and each time with Dawn or Dusk;
+- the layout collapses to one column in a narrow window;
+- with both variables empty, neither appears and the page is as it was before.
+
 ## Before sending a change
 
 ```sh

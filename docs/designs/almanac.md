@@ -422,7 +422,7 @@ and no inline styles (the CSP sets `style-src 'self'`).
 
 ### The section
 
-Add `<section class="almanac" id="almanac" aria-labelledby="almanac-label"
+Add `<section class="almanac" id="almanac" aria-labeledby="almanac-label"
 hidden>` between History and Records, with
 `<h2 id="almanac-label">Almanac</h2>`. It has three groups, each with an `h3`:
 

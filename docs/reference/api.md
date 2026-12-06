@@ -1,6 +1,6 @@
 # HTTP API
 
-The page is built on three endpoints, which are also usable directly.
+The page is built on four endpoints, which are also usable directly.
 
 Every value is in **°C, m/s, hPa, mm, mm/h and km**, whatever unit system
 the weewx database uses; the page converts for display. A missing value is
@@ -68,6 +68,58 @@ array per measure, all the same length: `t` (each point's start), `temp`, `dew`,
 `humidity`, `pressure`, `wind` (means); `gust`, `uv` (highest); `rain`,
 `strikes` (totals); `solar` (mean); `windDir` (mean direction, weighted by
 speed). A point with no records is all `null`, so a chart shows the gap.
+
+## `GET /api/almanac`
+
+The sun, twilight and moon for the station's location and today's date in `TZ`.
+Cached for 30 seconds. Subject to `WX_ALLOW_FROM`. Answers 404 with the body
+`almanac needs WX_LATITUDE and WX_LONGITUDE` while those are empty. The
+response never includes the coordinates. Times are Unix seconds, or `null` when
+the event didn't happen that day.
+
+| Field | Meaning |
+| --- | --- |
+| `time`, `date` | When it was computed, and today's date in `TZ` as `YYYY-MM-DD`. |
+| `sun` | `rise`, `set`, `noon` (solar noon), `dayLength` and `dayLengthChange` (seconds), `elevation` (degrees), and `always`. |
+| `twilight` | `civil`, `nautical` and `astronomical`, each `{dawn, dusk, always}`. |
+| `golden`, `blue` | `morning` and `evening`, each `{start, end}`. |
+| `moon` | `phase`, `illumination` (0 to 1), `rise`, `set`, `always`, and `next`: the next new moon, first quarter, full moon and last quarter as `{phase, t}`, in time order. |
+
+`always` is `""` when the sun or moon crossed the threshold that day, `"above"`
+when it stayed above it all day and `"below"` when it stayed below. `dayLength`
+is the local day's length (86400, or 82800 or 90000 across a daylight saving
+change) when the sun is `"above"` all day, and 0 when it is `"below"`. It is
+`null` when only one of `rise` and `set` happened. `dayLengthChange` is today's
+`dayLength` minus yesterday's, and `null` unless both days have a sunrise and a
+sunset. `phase` is one of `new`, `waxing-crescent`, `first-quarter`,
+`waxing-gibbous`, `full`, `waning-gibbous`, `last-quarter` and
+`waning-crescent`.
+
+Conventions:
+
+- **Today** is the local calendar day in `TZ`, so a daylight saving day is 23
+  or 25 hours long. An event after midnight belongs to the next day.
+- **Horizon:** every time is for a level horizon at sea level, as NOAA and USNO
+  publish them. `WX_ALTITUDE` is not used.
+- **Sun altitudes** are the geometric altitude of the sun's center:
+
+  | Event | Altitude |
+  | --- | --- |
+  | Sunrise, sunset | −50′ (−0.8333°) |
+  | Civil twilight | −6° |
+  | Nautical twilight | −12° |
+  | Astronomical twilight | −18° |
+  | Golden hour | −4° to +6° |
+  | Blue hour | −6° to −4° |
+
+  Golden and blue hour have no official definition; these are the common
+  photographic ones.
+- **Moonrise and moonset** are when the moon's upper limb reaches the horizon,
+  with refraction and parallax included (Meeus ch. 15).
+- **`elevation`** is apparent: refraction is added when the sun is at −1° or
+  higher.
+- Positions come from Meeus's *Astronomical Algorithms*. The difference between
+  terrestrial and universal time (about 69 s) is ignored.
 
 ## `GET /api/stream`
 

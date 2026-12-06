@@ -192,3 +192,38 @@ rect.col { stroke: none; }
 .choose-range button { cursor: pointer; }
 .choose-msg { flex-basis: 100%; margin: 0; font-size: 0.8125rem; color: var(--ink); }
 .choose-msg:empty { display: none; }
+
+/* Almanac */
+.tile[hidden], .almanac[hidden] { display: none; }
+.is-off { display: none; }
+.arc { width: 100%; max-width: 240px; height: auto; align-self: center; display: block; overflow: visible; }
+.arc-track { fill: none; stroke: var(--axis); stroke-width: 2; stroke-linecap: round; }
+.arc-horizon { stroke: var(--grid); stroke-width: 1; }
+.arc-tick { stroke: var(--muted); stroke-width: 1.5; }
+.arc-label { fill: var(--muted); font-size: 8px; }
+.arc-label-start { text-anchor: start; }
+.arc-label-end { text-anchor: end; }
+.arc-label-mid { text-anchor: middle; }
+.arc-sun { fill: var(--series-2); stroke: var(--surface); stroke-width: 2; }
+.is-night .arc-track { stroke: var(--grid); }
+
+.almanac { margin-top: 32px; }
+.almanac h2 { font-size: 1.125rem; font-weight: 600; }
+.almanac-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px; margin-top: 12px; }
+.almanac-group { background: var(--surface); border: 1px solid var(--ring); border-radius: var(--radius); padding: 16px 20px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.almanac-group h3 { font-size: 0.9375rem; font-weight: 600; }
+.almanac-group h4 { font-size: 0.8125rem; font-weight: 500; color: var(--ink-2); margin: 8px 0 0; }
+.facts { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 0.875rem; }
+.facts div { display: contents; }
+.facts dt { color: var(--ink-2); }
+.facts dd { text-align: right; font-variant-numeric: tabular-nums; }
+.almanac-table { border-collapse: collapse; font-size: 0.875rem; width: 100%; }
+.almanac-table th, .almanac-table td { padding: 3px 0; text-align: right; font-variant-numeric: tabular-nums; font-weight: 400; vertical-align: top; }
+.almanac-table th[scope="row"] { text-align: left; color: var(--ink-2); padding-right: 12px; }
+.almanac-table thead th { color: var(--muted); font-size: 0.8125rem; }
+.next-phases { margin: 0; padding-left: 1.2em; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.almanac > .tile-foot { padding-top: 12px; }
+@media (forced-colors: active) {
+  .arc-sun { fill: CanvasText; }
+  .arc-track { stroke: CanvasText; }
+}

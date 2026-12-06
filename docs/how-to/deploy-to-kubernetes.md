@@ -19,6 +19,8 @@ You need:
   `WX_ALLOW_FROM`.
 - Your station's serial number (`ST-` followed by eight digits, on the
   sensor, or in any `obs_st` broadcast), its latitude, longitude and altitude.
+  The latitude and longitude go in `stormkeep-env` as well as in `weewx.conf`,
+  for the almanac.
 
 ## 1. Write the overlay
 
@@ -63,6 +65,8 @@ configMapGenerator:
       - TZ=America/Denver             # the station's own time zone
       - WX_NAME=Home weather
       - WX_ALTITUDE=12                # meters, the same as weewx.conf
+      - WX_LATITUDE=39.74             # degrees north, the same as weewx.conf
+      - WX_LONGITUDE=-104.99          # degrees east, the same as weewx.conf
       - WX_STATION_SERIAL=ST-00000000
       - WX_ALLOW_FROM=10.244.0.0/16   # where your ingress controller's pods live
 

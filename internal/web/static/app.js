@@ -844,6 +844,162 @@
     });
   }
 
+  // ---- Almanac -------------------------------------------------------------
+
+  const fNext = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const PHASES = {
+    "new": "New moon", "waxing-crescent": "Waxing crescent", "first-quarter": "First quarter", "waxing-gibbous": "Waxing gibbous",
+    "full": "Full moon", "waning-gibbous": "Waning gibbous", "last-quarter": "Last quarter", "waning-crescent": "Waning crescent",
+  };
+  const MINUS = "−";
+  const ARC_R = 50;
+  let almanac = null;
+  let almanacOff = false;
+  let almanacTimer = 0;
+
+  const timeOrNot = (t) => (t ? fTime.format(d(t)) : "Not today");
+  const upDown = (body, always) => body + (always === "above" ? " up all day" : " down all day");
+  const riseSet = (t, always, body) => (always ? upDown(body, always) : timeOrNot(t));
+  const stays = (always, n) => "Sun stays " + always + " " + MINUS + n + "° all day";
+  const period = (p) => {
+    if (p.start && p.end) return fTime.format(d(p.start)) + " – " + fTime.format(d(p.end));
+    if (p.start) return "from " + fTime.format(d(p.start));
+    if (p.end) return "until " + fTime.format(d(p.end));
+    return "Not today";
+  };
+  const dayLen = (s) => (s == null ? "–" : Math.floor(s / 3600) + "h " + Math.floor((s % 3600) / 60) + "m");
+  function dayChange(s) {
+    if (s == null) return "–";
+    if (s === 0) return "No change";
+    const a = Math.abs(s);
+    const sign = s < 0 ? MINUS : "+";
+    if (a < 60) return sign + a + " sec";
+    return sign + Math.floor(a / 60) + " min " + (a % 60) + " sec";
+  }
+  function elevation(v) {
+    const s = Math.abs(v).toFixed(1);
+    return (v < 0 && s !== "0.0" ? MINUS : "") + s + "°";
+  }
+
+  // Where the sun marker sits on the arc, as a fraction of the day from
+  // sunrise to sunset, or null when it isn't up (or can't be placed).
+  function sunFraction(sun, nowSec) {
+    if (sun.always === "above") return 0.5;
+    if (sun.always === "below" || !sun.rise || !sun.set) return null;
+    return (nowSec - sun.rise) / (sun.set - sun.rise);
+  }
+
+  function arcPoint(f, r) {
+    const a = Math.PI * (1 - f);
+    return [Math.cos(a) * r, -Math.sin(a) * r];
+  }
+
+  function renderArc(a) {
+    const sun = a.sun;
+    const tile = $("almanac-tile");
+    const marker = $("arc-sun");
+    const f = sunFraction(sun, Date.now() / 1000);
+    const up = f != null && f >= 0 && f <= 1;
+    marker.classList.toggle("is-off", !up);
+    tile.classList.toggle("is-night", sun.always === "below" || (f != null && !up));
+    if (up) {
+      const [x, y] = arcPoint(f, ARC_R);
+      marker.setAttribute("cx", x);
+      marker.setAttribute("cy", y);
+    }
+
+    const noon = $("arc-noon");
+    noon.classList.toggle("is-off", !sun.noon);
+    if (sun.noon) {
+      const nf = sun.rise && sun.set ? (sun.noon - sun.rise) / (sun.set - sun.rise) : 0.5;
+      const [x1, y1] = arcPoint(nf, ARC_R - 5);
+      const [x2, y2] = arcPoint(nf, ARC_R + 5);
+      const tick = $("arc-noon-tick");
+      tick.setAttribute("x1", x1); tick.setAttribute("y1", y1);
+      tick.setAttribute("x2", x2); tick.setAttribute("y2", y2);
+      const [lx, ly] = arcPoint(nf, ARC_R + 9);
+      const label = $("arc-noon-label");
+      label.setAttribute("x", lx);
+      label.setAttribute("y", ly);
+    }
+
+    let words;
+    const above = elevation(a.sun.elevation);
+    const where = a.sun.elevation < 0 ? above.replace(MINUS, "") + " below the horizon" : above + " above the horizon";
+    if (up && sun.always !== "above") {
+      const s = Math.max(0, Math.round(Date.now() / 1000 - sun.rise));
+      words = "Sun " + Math.floor(s / 3600) + " h " + Math.floor((s % 3600) / 60) + " min after sunrise, " + where;
+    } else {
+      words = "Sun " + where;
+    }
+    $("arc").setAttribute("aria-label", words);
+  }
+
+  function renderAlmanac() {
+    const a = almanac;
+    if (!a) return;
+    const sun = a.sun;
+    const rise = riseSet(sun.rise, sun.always, "Sun");
+    const set = riseSet(sun.set, sun.always, "Sun");
+    text("alm-rise", rise);
+    text("alm-set", set);
+    text("alm-daylen", dayLen(sun.dayLength));
+    text("alm-change", dayChange(sun.dayLengthChange));
+    text("alm-moon", PHASES[a.moon.phase] + ", " + Math.round(a.moon.illumination * 100) + "%");
+    text("alm-elev", elevation(sun.elevation));
+    renderArc(a);
+
+    text("a-rise", rise);
+    text("a-noon", timeOrNot(sun.noon));
+    text("a-set", set);
+    text("a-daylen", dayLen(sun.dayLength));
+    text("a-change", dayChange(sun.dayLengthChange));
+    for (const [key, n] of [["civil", 6], ["nautical", 12], ["astronomical", 18]]) {
+      const t = a.twilight[key];
+      const side = (v) => (t.always ? stays(t.always, n) : timeOrNot(v));
+      text("a-" + key + "-dawn", side(t.dawn));
+      text("a-" + key + "-dusk", side(t.dusk));
+    }
+    text("a-golden-am", period(a.golden.morning));
+    text("a-golden-pm", period(a.golden.evening));
+    text("a-blue-am", period(a.blue.morning));
+    text("a-blue-pm", period(a.blue.evening));
+    text("a-phase", PHASES[a.moon.phase]);
+    text("a-illum", Math.round(a.moon.illumination * 100) + "%");
+    text("a-moonrise", riseSet(a.moon.rise, a.moon.always, "Moon"));
+    text("a-moonset", riseSet(a.moon.set, a.moon.always, "Moon"));
+    const list = $("a-next");
+    list.replaceChildren(...a.moon.next.map((e) => {
+      const li = document.createElement("li");
+      li.textContent = PHASES[e.phase] + ": " + fNext.format(d(e.t));
+      return li;
+    }));
+    $("almanac-tile").hidden = false;
+    $("almanac").hidden = false;
+  }
+
+  let almanacPending = false;
+  async function fetchAlmanac() {
+    if (almanacOff || almanacPending) return;
+    almanacPending = true;
+    try {
+      const r = await fetch("/api/almanac", { headers: { Accept: "application/json" } });
+      if (r.status === 404) {
+        // No location configured: leave the almanac hidden and stop asking.
+        almanacOff = true;
+        clearInterval(almanacTimer);
+        return;
+      }
+      if (!r.ok) throw new Error("/api/almanac: " + r.status);
+      almanac = await r.json();
+      renderAlmanac();
+    } catch (e) {
+      // Keep the last render; the next refresh tries again.
+    } finally {
+      almanacPending = false;
+    }
+  }
+
   function start() {
     drawCompassTicks();
     buildCharts();
@@ -855,6 +1011,7 @@
     setUnits(units);
     applyRange();
     fetchNow();
+    fetchAlmanac();
     // Only after the load event: a stream opened before it is a request that
     // never finishes, so the page would never finish loading and the tab's
     // spinner would turn forever.
@@ -879,8 +1036,9 @@
     // broadcast.
     setInterval(fetchNow, 60 * 1000);
     setInterval(refreshHistory, 5 * 60 * 1000);
+    almanacTimer = setInterval(fetchAlmanac, 60 * 1000);
     setInterval(renderUpdated, 1000);
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) { fetchNow(); refreshHistory(); } });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) { fetchNow(); refreshHistory(); fetchAlmanac(); } });
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);

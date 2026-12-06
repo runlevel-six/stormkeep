@@ -1,6 +1,6 @@
 # The published base. It deploys weewx and the dashboard as one pod on the
 # host network, with placeholders for everything site-specific. Deploy it
-# through an overlay of your own: see docs/how-to/deploy.md.
+# through an overlay of your own: see docs/how-to/deploy-to-kubernetes.md.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
@@ -30,6 +30,8 @@ configMapGenerator:
       - WX_NAME=Weather
       - WX_UNITS=us
       - WX_ALTITUDE=0
+      - WX_LATITUDE=
+      - WX_LONGITUDE=
       - WX_ALLOW_FROM=
 
 images:

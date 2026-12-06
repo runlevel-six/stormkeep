@@ -31,7 +31,7 @@ import (
 type Place struct{ Lat, Lon float64 }
 
 // Sun altitudes, in degrees, of the events the almanac reports. They are
-// geometric altitudes of the sun's centre for a level horizon at sea level.
+// geometric altitudes of the sun's center for a level horizon at sea level.
 const (
 	AltSunrise      = -50.0 / 60 // equals rise.Stdh0Solar
 	AltCivil        = -6.0

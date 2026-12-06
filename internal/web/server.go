@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/runlevel-six/stormkeep/internal/archive"
+	"github.com/runlevel-six/stormkeep/internal/astro"
 	"github.com/runlevel-six/stormkeep/internal/live"
 )
 
@@ -30,6 +31,9 @@ type Config struct {
 	Units    string  // "us" or "metric": what the page shows until the viewer picks
 	Altitude float64 // meters, for sea-level pressure
 	Version  string
+
+	// Place is where the station is, for the almanac; nil turns the almanac off.
+	Place *astro.Place
 
 	// AllowFrom, when not empty, limits who may load anything but /healthz to
 	// these source networks. See docs/explanation/design.md: on the host
@@ -107,6 +111,7 @@ func newServer(cfg Config) (*server, http.Handler) {
 	mux.HandleFunc("GET /api/now", s.handleNow)
 	mux.HandleFunc("GET /api/history", s.handleHistory)
 	mux.HandleFunc("GET /api/stream", s.handleStream)
+	mux.HandleFunc("GET /api/almanac", s.handleAlmanac)
 	return s, s.allow(s.headers(mux))
 }
 

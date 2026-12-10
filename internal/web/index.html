@@ -122,7 +122,12 @@
         </g>
         <text x="-58" y="14" class="arc-label arc-label-start">Sunrise</text>
         <text x="58" y="14" class="arc-label arc-label-end">Sunset</text>
-        <circle id="arc-sun" r="5" class="arc-sun is-off"/>
+        <g id="arc-sun" class="arc-sun is-off">
+          <circle r="8" class="arc-sun-back"/>
+          <path class="arc-sun-rays"
+                d="M0-5.25V-6.75M0 5.25V6.75M-5.25 0H-6.75M5.25 0H6.75M3.71-3.71L4.77-4.77M-3.71-3.71L-4.77-4.77M3.71 3.71L4.77 4.77M-3.71 3.71L-4.77 4.77"/>
+          <circle r="3" class="arc-sun-disc"/>
+        </g>
       </svg>
       <dl class="pairs">
         <div><dt>Sunrise</dt><dd id="alm-rise">–</dd></div>

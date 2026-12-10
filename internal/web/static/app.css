@@ -15,6 +15,8 @@
   --series-2: #eb6834;
   --wash-1: rgba(42, 120, 214, 0.10);
   --warning: #fab219;
+  --sun: #fab219;
+  --sun-ink: #b45309;
   --focus: #2a78d6;
   --radius: 14px;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -34,6 +36,8 @@
     --series-2: #d95926;
     --wash-1: rgba(57, 135, 229, 0.14);
     --focus: #6da7ec;
+    --sun: #fab219;
+    --sun-ink: #fab219;
   }
 }
 :root[data-theme="dark"] {
@@ -50,6 +54,8 @@
   --series-2: #d95926;
   --wash-1: rgba(57, 135, 229, 0.14);
   --focus: #6da7ec;
+  --sun: #fab219;
+  --sun-ink: #fab219;
 }
 
 * { box-sizing: border-box; }
@@ -204,7 +210,9 @@ rect.col { stroke: none; }
 .arc-label-start { text-anchor: start; }
 .arc-label-end { text-anchor: end; }
 .arc-label-mid { text-anchor: middle; }
-.arc-sun { fill: var(--series-2); stroke: var(--surface); stroke-width: 2; }
+.arc-sun-back { fill: var(--surface); }
+.arc-sun-rays { fill: none; stroke: var(--sun-ink); stroke-width: 1.5; stroke-linecap: round; }
+.arc-sun-disc { fill: var(--sun); stroke: var(--sun-ink); stroke-width: 1; }
 .is-night .arc-track { stroke: var(--grid); }
 
 .almanac { margin-top: 32px; }
@@ -224,6 +232,8 @@ rect.col { stroke: none; }
 .next-phases { margin: 0; padding-left: 1.2em; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
 .almanac > .tile-foot { padding-top: 12px; }
 @media (forced-colors: active) {
-  .arc-sun { fill: CanvasText; }
+  .arc-sun-back { fill: Canvas; }
+  .arc-sun-rays { stroke: CanvasText; }
+  .arc-sun-disc { fill: CanvasText; stroke: CanvasText; }
   .arc-track { stroke: CanvasText; }
 }

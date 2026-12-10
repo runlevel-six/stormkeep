@@ -904,8 +904,7 @@
     tile.classList.toggle("is-night", sun.always === "below" || (f != null && !up));
     if (up) {
       const [x, y] = arcPoint(f, ARC_R);
-      marker.setAttribute("cx", x);
-      marker.setAttribute("cy", y);
+      marker.setAttribute("transform", "translate(" + x + " " + y + ")");
     }
 
     const noon = $("arc-noon");

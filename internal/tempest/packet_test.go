@@ -129,7 +129,7 @@ func TestListenSharesThePort(t *testing.T) {
 		}()
 	}
 
-	// Unicast to loopback reaches one SO_REUSEADDR socket, not both, so this
+	// Unicast to loopback reaches one of the shared sockets, not both, so this
 	// checks that both binds succeed and that delivery works; broadcast fan-out
 	// is the kernel's job.
 	deadline := time.After(3 * time.Second)

@@ -13,8 +13,10 @@ import (
 //
 // The socket is opened with SO_REUSEADDR so it can share the port with another
 // listener on the same host, such as weewx's WeatherFlow driver with
-// share_socket enabled. Broadcast datagrams are delivered to every socket
-// bound to the port, so neither listener takes anything from the other.
+// share_socket enabled. On macOS it also sets SO_REUSEPORT, which BSD-derived
+// kernels require for two sockets to bind the same port. Broadcast datagrams
+// are delivered to every socket bound to the port, so neither listener takes
+// anything from the other.
 //
 // Broadcasts reach only sockets on the network they were sent on. In a
 // container that means the host's network namespace, not a pod network.
@@ -56,6 +58,9 @@ func reuseAddr(_, _ string, c syscall.RawConn) error {
 	var serr error
 	err := c.Control(func(fd uintptr) {
 		serr = syscall.SetsockoptInt(int(fd), syscall.SOL_SOCKET, syscall.SO_REUSEADDR, 1)
+		if serr == nil {
+			serr = setReusePort(int(fd))
+		}
 	})
 	if err != nil {
 		return err

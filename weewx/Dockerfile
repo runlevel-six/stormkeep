@@ -8,8 +8,10 @@ FROM python:3.12-slim-bookworm
 
 # weewx starts each day at local midnight in the zone TZ names. Without the
 # zone database glibc falls back to UTC without a word, so install it and
-# check that a zone resolves.
+# check that a zone resolves. The upgrade applies Debian security fixes
+# released since the base image was built, so a rebuild picks them up.
 RUN apt-get update \
+ && apt-get upgrade -y \
  && apt-get install -y --no-install-recommends tzdata \
  && rm -rf /var/lib/apt/lists/* \
  && test "$(TZ=America/New_York date -d @0 +%Z)" = EST
